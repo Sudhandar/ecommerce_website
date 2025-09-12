@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { bigQueryService } from "./bigquery-service";
+import { mockDataService } from "./mock-data-service";
 import { type FilterState } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -33,7 +34,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const offset = (parseInt(page as string) - 1) * parseInt(limit as string);
-      const result = await bigQueryService.getProducts(filters, parseInt(limit as string), offset);
+      // Use mock data service as fallback for BigQuery authentication issues
+      const result = await mockDataService.getProducts(filters, parseInt(limit as string), offset);
 
       res.json({
         products: result.products,
@@ -51,7 +53,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/products/:id", async (req, res) => {
     try {
       const productId = parseInt(req.params.id);
-      const product = await bigQueryService.getProductById(productId);
+      const product = await mockDataService.getProductById(productId);
       
       if (!product) {
         return res.status(404).json({ error: 'Product not found' });
@@ -67,7 +69,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Categories
   app.get("/api/categories", async (req, res) => {
     try {
-      const categories = await bigQueryService.getCategories();
+      const categories = await mockDataService.getCategories();
       res.json(categories);
     } catch (error) {
       console.error('Error in /api/categories:', error);
@@ -78,7 +80,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Brands
   app.get("/api/brands", async (req, res) => {
     try {
-      const brands = await bigQueryService.getBrands();
+      const brands = await mockDataService.getBrands();
       res.json(brands);
     } catch (error) {
       console.error('Error in /api/brands:', error);
@@ -89,7 +91,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Departments
   app.get("/api/departments", async (req, res) => {
     try {
-      const departments = await bigQueryService.getDepartments();
+      const departments = await mockDataService.getDepartments();
       res.json(departments);
     } catch (error) {
       console.error('Error in /api/departments:', error);

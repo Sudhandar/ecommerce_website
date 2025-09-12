@@ -1,61 +1,48 @@
-import { useState } from "react";
-import { Filter, ChevronDown } from "lucide-react";
+import { Filter, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import ProductCard from "./ProductCard";
 import ProductFilters from "./ProductFilters";
-
-interface Product {
-  id: string;
-  name: string;
-  price: number;
-  originalPrice?: number;
-  image: string;
-  category: string;
-  isNew?: boolean;
-  isSale?: boolean;
-}
+import { type ProductWithInventory, type FilterState } from "@shared/schema";
 
 interface ProductGridProps {
-  products: Product[];
+  products: ProductWithInventory[];
+  total: number;
+  currentPage: number;
+  totalPages: number;
   category?: string;
+  isLoading?: boolean;
+  filters: FilterState;
+  onFiltersChange: (filters: FilterState) => void;
+  onPageChange: (page: number) => void;
 }
 
-export default function ProductGrid({ products, category = "All Products" }: ProductGridProps) {
-  const [sortBy, setSortBy] = useState("relevance");
-  const [filteredProducts, setFilteredProducts] = useState(products);
+export default function ProductGrid({ 
+  products, 
+  total, 
+  currentPage, 
+  totalPages, 
+  category = "All Products", 
+  isLoading = false,
+  filters,
+  onFiltersChange,
+  onPageChange
+}: ProductGridProps) {
 
   const handleSortChange = (value: string) => {
-    setSortBy(value);
-    let sorted = [...filteredProducts];
-    
-    switch (value) {
-      case "price-low":
-        sorted.sort((a, b) => a.price - b.price);
-        break;
-      case "price-high":
-        sorted.sort((a, b) => b.price - a.price);
-        break;
-      case "name-az":
-        sorted.sort((a, b) => a.name.localeCompare(b.name));
-        break;
-      case "name-za":
-        sorted.sort((a, b) => b.name.localeCompare(a.name));
-        break;
-      default:
-        // relevance - keep original order
-        break;
-    }
-    
-    setFilteredProducts(sorted);
-    console.log('Sort changed to:', value);
+    onFiltersChange({
+      ...filters,
+      sortBy: value
+    });
   };
 
-  const handleFiltersChange = (filters: any) => {
-    console.log('Applying filters:', filters);
-    // todo: remove mock functionality - implement real filtering
-    setFilteredProducts(products);
+  const handleFiltersChange = (newFilters: Partial<FilterState>) => {
+    onFiltersChange({
+      ...filters,
+      ...newFilters
+    });
   };
 
   return (
@@ -74,7 +61,7 @@ export default function ProductGrid({ products, category = "All Products" }: Pro
             {category}
           </h1>
           <p className="text-muted-foreground" data-testid="text-product-count">
-            <strong>{filteredProducts.length}</strong> Products found
+            <strong>{total}</strong> Products found
           </p>
         </div>
 
@@ -83,7 +70,7 @@ export default function ProductGrid({ products, category = "All Products" }: Pro
           {/* Sort Dropdown */}
           <div className="flex items-center gap-2">
             <span className="text-sm text-foreground">Sort By</span>
-            <Select value={sortBy} onValueChange={handleSortChange}>
+            <Select value={filters.sortBy} onValueChange={handleSortChange}>
               <SelectTrigger className="w-48" data-testid="select-sort">
                 <SelectValue />
                 <ChevronDown className="h-4 w-4" />
@@ -123,21 +110,73 @@ export default function ProductGrid({ products, category = "All Products" }: Pro
 
         {/* Product Grid */}
         <main className="flex-1">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" data-testid="product-grid">
-            {filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                {...product}
-              />
-            ))}
-          </div>
-
-          {/* Empty State */}
-          {filteredProducts.length === 0 && (
-            <div className="text-center py-12" data-testid="empty-state">
-              <h3 className="text-lg font-medium text-foreground mb-2">No products found</h3>
-              <p className="text-muted-foreground">Try adjusting your filters or search terms</p>
+          {isLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" data-testid="product-grid-loading">
+              {Array.from({ length: 12 }).map((_, i) => (
+                <div key={i} className="space-y-4">
+                  <Skeleton className="aspect-square w-full" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </div>
+              ))}
             </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" data-testid="product-grid">
+                {products.map((product: ProductWithInventory) => (
+                  <ProductCard
+                    key={product.id}
+                    id={product.id.toString()}
+                    name={product.name || ''}
+                    price={parseFloat(product.retailPrice || '0')}
+                    originalPrice={product.isSale ? parseFloat(product.cost || '0') : undefined}
+                    image={product.images?.[0] || ''}
+                    category={product.category || ''}
+                    isNew={product.isNew}
+                    isSale={product.isSale}
+                  />
+                ))}
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between mt-8 pt-8 border-t">
+                  <p className="text-sm text-muted-foreground">
+                    Page {currentPage} of {totalPages}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onPageChange(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      data-testid="button-prev-page"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onPageChange(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                      data-testid="button-next-page"
+                    >
+                      Next
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Empty State */}
+              {products.length === 0 && !isLoading && (
+                <div className="text-center py-12" data-testid="empty-state">
+                  <h3 className="text-lg font-medium text-foreground mb-2">No products found</h3>
+                  <p className="text-muted-foreground">Try adjusting your filters or search terms</p>
+                </div>
+              )}
+            </>
           )}
         </main>
       </div>

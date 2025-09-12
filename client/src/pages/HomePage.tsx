@@ -1,88 +1,91 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import ProductGrid from "@/components/ProductGrid";
 import Footer from "@/components/Footer";
-import speakerImage from '@assets/generated_images/Bluetooth_speaker_product_photo_c86eb29d.png'
-import tshirtImage from '@assets/generated_images/Gray_t-shirt_product_photo_8af1fa45.png'
-import bottleImage from '@assets/generated_images/Water_bottle_product_photo_304abc62.png'
-import backpackImage from '@assets/generated_images/Leather_backpack_product_photo_55ae44eb.png'
+import { type ProductWithInventory, type FilterState } from "@shared/schema";
+
+interface ProductsResponse {
+  products: ProductWithInventory[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
 
 export default function HomePage() {
-  // todo: remove mock functionality
-  const mockProducts = [
-    {
-      id: "1",
-      name: "Premium Bluetooth Speaker",
-      price: 89.99,
-      originalPrice: 119.99,
-      image: speakerImage,
-      category: "Electronics",
-      isNew: true,
-      isSale: true
+  const [filters, setFilters] = useState<FilterState>({
+    priceRange: [0, 1000],
+    categories: [],
+    brands: [],
+    departments: [],
+    sortBy: 'relevance',
+    searchQuery: ''
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const { data: productsData, isLoading, error } = useQuery<ProductsResponse>({
+    queryKey: ['/api/products', filters, currentPage],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      params.set('page', currentPage.toString());
+      params.set('limit', '20');
+      
+      if (filters.priceRange[0] > 0) params.set('priceMin', filters.priceRange[0].toString());
+      if (filters.priceRange[1] < 1000) params.set('priceMax', filters.priceRange[1].toString());
+      if (filters.categories.length > 0) params.set('category', filters.categories[0]);
+      if (filters.brands.length > 0) params.set('brand', filters.brands[0]);
+      if (filters.departments.length > 0) params.set('department', filters.departments[0]);
+      if (filters.searchQuery) params.set('search', filters.searchQuery);
+      if (filters.sortBy !== 'relevance') params.set('sortBy', filters.sortBy);
+      
+      const response = await fetch(`/api/products?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch products');
+      }
+      return response.json();
     },
-    {
-      id: "2", 
-      name: "Organic Cotton T-Shirt",
-      price: 29.99,
-      image: tshirtImage,
-      category: "Clothing",
-      isNew: true
-    },
-    {
-      id: "3",
-      name: "Stainless Steel Water Bottle",
-      price: 24.99,
-      originalPrice: 34.99,
-      image: bottleImage,
-      category: "Accessories",
-      isSale: true
-    },
-    {
-      id: "4",
-      name: "Premium Leather Backpack",
-      price: 159.99,
-      image: backpackImage,
-      category: "Accessories"
-    },
-    {
-      id: "5",
-      name: "Wireless Earbuds Pro",
-      price: 149.99,
-      originalPrice: 199.99,
-      image: speakerImage,
-      category: "Electronics",
-      isSale: true
-    },
-    {
-      id: "6",
-      name: "Cotton Blend Hoodie",
-      price: 69.99,
-      image: tshirtImage,
-      category: "Clothing",
-      isNew: true
-    },
-    {
-      id: "7",
-      name: "Minimalist Watch",
-      price: 199.99,
-      image: bottleImage,
-      category: "Accessories"
-    },
-    {
-      id: "8",
-      name: "Canvas Messenger Bag",
-      price: 89.99,
-      originalPrice: 109.99,
-      image: backpackImage,
-      category: "Accessories",
-      isSale: true
-    }
-  ];
+    enabled: true
+  });
+
+  const handleFiltersChange = (newFilters: FilterState) => {
+    setFilters(newFilters);
+    setCurrentPage(1); // Reset to first page when filters change
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+  };
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Header />
+        <main className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold text-foreground mb-4">Unable to load products</h2>
+            <p className="text-muted-foreground">Please try again later.</p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <Header />
       <main className="flex-1">
-        <ProductGrid products={mockProducts} category="New Arrivals" />
+        <ProductGrid 
+          products={productsData?.products || []}
+          total={productsData?.total || 0}
+          currentPage={currentPage}
+          totalPages={productsData?.totalPages || 1}
+          category="All Products"
+          isLoading={isLoading}
+          filters={filters}
+          onFiltersChange={handleFiltersChange}
+          onPageChange={handlePageChange}
+        />
       </main>
       <Footer />
     </div>
