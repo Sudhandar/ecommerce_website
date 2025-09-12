@@ -211,19 +211,19 @@ export class CSVDataService {
 
   async getCategories(): Promise<string[]> {
     this.loadData();
-    const categories = Array.from(new Set(this.products.map(p => p.category).filter(Boolean))).sort();
+    const categories = Array.from(new Set(this.products.map(p => p.category).filter((cat): cat is string => Boolean(cat)))).sort();
     return categories;
   }
 
   async getBrands(): Promise<string[]> {
     this.loadData();
-    const brands = Array.from(new Set(this.products.map(p => p.brand).filter(Boolean))).sort();
+    const brands = Array.from(new Set(this.products.map(p => p.brand).filter((brand): brand is string => Boolean(brand)))).sort();
     return brands;
   }
 
   async getDepartments(): Promise<string[]> {
     this.loadData();
-    const departments = Array.from(new Set(this.products.map(p => p.department).filter(Boolean))).sort();
+    const departments = Array.from(new Set(this.products.map(p => p.department).filter((dept): dept is string => Boolean(dept)))).sort();
     return departments;
   }
 
