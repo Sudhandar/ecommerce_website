@@ -51,22 +51,27 @@ export class CSVDataService {
       
       console.log(`Loaded ${productRows.length} products and ${eventRows.length} events from CSV`);
 
-      // Transform products to our format
-      this.products = productRows.slice(0, 500).map((row, index) => ({
-        id: parseInt(row.id),
-        cost: row.cost || '0',
-        category: row.category || 'Unknown',
-        name: row.name || `Product ${row.id}`,
-        brand: row.brand || 'Unknown Brand',
-        retailPrice: row.retail_price || '0',
-        department: row.department || 'General',
-        sku: row.sku || `SKU-${row.id}`,
-        distributionCenterId: parseInt(row.distribution_center_id) || 1,
-        availableQuantity: Math.floor(Math.random() * 50) + 1, // Simulated inventory
-        isNew: Math.random() > 0.8, // 20% are new
-        isSale: parseFloat(row.cost || '0') < parseFloat(row.retail_price || '0') * 0.8,
-        images: [this.getProductImage(row.category, row.name)]
-      }));
+      // Transform products to Vertex AI Search for Commerce format
+      this.products = productRows.slice(0, 500).map((row, index) => {
+        const availableQty = Math.floor(Math.random() * 50) + 1;
+        return {
+          id: parseInt(row.id),
+          cost: row.cost || '0',
+          category: row.category || 'Unknown',
+          name: row.name || `Product ${row.id}`,
+          title: row.name || `Product ${row.id}`, // Required by Vertex AI Search for Commerce
+          brand: row.brand || 'Unknown Brand',
+          retailPrice: row.retail_price || '0',
+          department: row.department || 'General',
+          sku: row.sku || `SKU-${row.id}`,
+          distributionCenterId: parseInt(row.distribution_center_id) || 1,
+          availableQuantity: availableQty,
+          availability: availableQty > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK' as 'IN_STOCK' | 'OUT_OF_STOCK',
+          isNew: Math.random() > 0.8, // 20% are new
+          isSale: parseFloat(row.cost || '0') < parseFloat(row.retail_price || '0') * 0.8,
+          images: [this.getProductImage(row.category, row.name)]
+        };
+      });
 
       this.events = eventRows.slice(0, 10000); // Take first 10K events for performance
       this.isLoaded = true;
@@ -230,6 +235,35 @@ export class CSVDataService {
   async getProductById(id: number): Promise<ProductWithInventory | null> {
     this.loadData();
     return this.products.find(p => p.id === id) || null;
+  }
+
+  // Export products in Vertex AI Search for Commerce JSON format
+  async exportVertexAIFormat(): Promise<string[]> {
+    this.loadData();
+    return this.products.map(product => JSON.stringify({
+      id: product.id.toString(),
+      title: product.title || product.name,
+      name: product.name,
+      categories: [product.category],
+      brand: product.brand,
+      price: {
+        originalPrice: {
+          currencyCode: 'USD',
+          units: Math.floor(parseFloat(product.retailPrice || '0')),
+          nanos: Math.round((parseFloat(product.retailPrice || '0') % 1) * 1000000000)
+        }
+      },
+      availability: product.availability,
+      attributes: {
+        department: {
+          text: [product.department]
+        },
+        sku: {
+          text: [product.sku]
+        }
+      },
+      images: product.images.map(url => ({ uri: url }))
+    }));
   }
 
   // Methods for Vertex AI Search integration

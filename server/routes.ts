@@ -162,6 +162,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Export endpoint for Vertex AI Search for Commerce
+  app.get("/api/export/vertex-ai", async (req, res) => {
+    try {
+      const vertexAIFormat = await csvDataService.exportVertexAIFormat();
+      res.setHeader('Content-Type', 'application/x-ndjson');
+      res.setHeader('Content-Disposition', 'attachment; filename="products-vertex-ai.jsonl"');
+      res.send(vertexAIFormat.join('\n'));
+    } catch (error) {
+      console.error('Error in /api/export/vertex-ai:', error);
+      res.status(500).json({ error: 'Failed to export Vertex AI format' });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

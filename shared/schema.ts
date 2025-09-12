@@ -111,7 +111,9 @@ export type InsertOrderItem = z.infer<typeof insertOrderItemSchema>;
 
 // Frontend-specific types
 export interface ProductWithInventory extends Product {
+  title: string; // Required by Vertex AI Search for Commerce
   availableQuantity: number;
+  availability: 'IN_STOCK' | 'OUT_OF_STOCK' | 'PREORDER' | 'BACKORDER'; // Vertex AI Search format
   isNew: boolean;
   isSale: boolean;
   images: string[];
