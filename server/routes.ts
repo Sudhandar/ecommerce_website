@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { bigQueryService } from "./bigquery-service";
 import { mockDataService } from "./mock-data-service";
+import { csvDataService } from "./csv-data-service";
 import { type FilterState } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -34,8 +35,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const offset = (parseInt(page as string) - 1) * parseInt(limit as string);
-      // Use mock data service as fallback for BigQuery authentication issues
-      const result = await mockDataService.getProducts(filters, parseInt(limit as string), offset);
+      // Use real BigQuery CSV data
+      const result = await csvDataService.getProducts(filters, parseInt(limit as string), offset);
 
       res.json({
         products: result.products,
@@ -53,7 +54,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/products/:id", async (req, res) => {
     try {
       const productId = parseInt(req.params.id);
-      const product = await mockDataService.getProductById(productId);
+      const product = await csvDataService.getProductById(productId);
       
       if (!product) {
         return res.status(404).json({ error: 'Product not found' });
@@ -69,7 +70,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Categories
   app.get("/api/categories", async (req, res) => {
     try {
-      const categories = await mockDataService.getCategories();
+      const categories = await csvDataService.getCategories();
       res.json(categories);
     } catch (error) {
       console.error('Error in /api/categories:', error);
@@ -80,7 +81,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Brands
   app.get("/api/brands", async (req, res) => {
     try {
-      const brands = await mockDataService.getBrands();
+      const brands = await csvDataService.getBrands();
       res.json(brands);
     } catch (error) {
       console.error('Error in /api/brands:', error);
@@ -91,7 +92,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Departments
   app.get("/api/departments", async (req, res) => {
     try {
-      const departments = await mockDataService.getDepartments();
+      const departments = await csvDataService.getDepartments();
       res.json(departments);
     } catch (error) {
       console.error('Error in /api/departments:', error);
