@@ -240,30 +240,33 @@ export class CSVDataService {
   // Export products in Vertex AI Search for Commerce JSON format
   async exportVertexAIFormat(): Promise<string[]> {
     this.loadData();
-    return this.products.map(product => JSON.stringify({
-      id: product.id.toString(),
-      title: product.title || product.name,
-      name: product.name,
-      categories: [product.category],
-      brand: product.brand,
-      price: {
-        originalPrice: {
+    return this.products.map(product => {
+      const retailPrice = parseFloat(product.retailPrice || '0');
+      const categoryHierarchy = product.department && product.department !== product.category ? 
+        `${product.department} > ${product.category}` : product.category;
+      
+      return JSON.stringify({
+        id: product.id.toString(),
+        title: product.title || product.name,
+        brands: [product.brand], // Array of brands as required by Vertex AI
+        categories: [categoryHierarchy], // Hierarchical category structure
+        priceInfo: {
           currencyCode: 'USD',
-          units: Math.floor(parseFloat(product.retailPrice || '0')),
-          nanos: Math.round((parseFloat(product.retailPrice || '0') % 1) * 1000000000)
-        }
-      },
-      availability: product.availability,
-      attributes: {
-        department: {
-          text: [product.department]
+          price: retailPrice,
+          originalPrice: retailPrice
         },
-        sku: {
-          text: [product.sku]
-        }
-      },
-      images: product.images.map(url => ({ uri: url }))
-    }));
+        availability: product.availability,
+        attributes: {
+          department: {
+            text: [product.department]
+          },
+          sku: {
+            text: [product.sku]
+          }
+        },
+        images: product.images.map(url => ({ uri: url }))
+      });
+    });
   }
 
   // Methods for Vertex AI Search integration
