@@ -3,10 +3,11 @@ import { Search, ShoppingCart, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
+import { useCart } from "@/hooks/use-cart";
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [cartCount] = useState(3); // todo: remove mock functionality
+  const { cartCount } = useCart();
 
   return (
     <header className="bg-background border-b border-border">

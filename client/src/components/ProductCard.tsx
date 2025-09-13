@@ -3,6 +3,7 @@ import { ShoppingCart, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
+import { useCart } from "@/hooks/use-cart";
 
 interface ProductCardProps {
   id: string;
@@ -26,17 +27,22 @@ export default function ProductCard({
   isSale = false 
 }: ProductCardProps) {
   const [isWishlisted, setIsWishlisted] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const { addToCart, isAddingToCart } = useCart();
 
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsLoading(true);
     
-    // todo: remove mock functionality
-    await new Promise(resolve => setTimeout(resolve, 500));
-    console.log('Added to cart:', id);
-    setIsLoading(false);
+    try {
+      await addToCart({
+        productId: parseInt(id),
+        quantity: 1,
+        price: price
+      });
+      console.log('Added to cart:', id);
+    } catch (error) {
+      console.error('Failed to add to cart:', error);
+    }
   };
 
   const handleToggleWishlist = (e: React.MouseEvent) => {
@@ -90,11 +96,11 @@ export default function ProductCard({
             <Button
               className="w-full"
               onClick={handleAddToCart}
-              disabled={isLoading}
+              disabled={isAddingToCart}
               data-testid={`button-add-cart-${id}`}
             >
               <ShoppingCart className="h-4 w-4 mr-2" />
-              {isLoading ? 'Adding...' : 'Add to Cart'}
+              {isAddingToCart ? 'Adding...' : 'Add to Cart'}
             </Button>
           </div>
         </div>
