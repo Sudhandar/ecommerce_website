@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import Header from "@/components/Header";
 import ProductGrid from "@/components/ProductGrid";
 import Footer from "@/components/Footer";
@@ -13,6 +14,7 @@ interface ProductsResponse {
 }
 
 export default function HomePage() {
+  const [location] = useLocation();
   const [filters, setFilters] = useState<FilterState>({
     priceRange: [0, 1000],
     categories: [],
@@ -22,6 +24,15 @@ export default function HomePage() {
     searchQuery: ''
   });
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Handle URL search params on page load
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const searchFromUrl = urlParams.get('search');
+    if (searchFromUrl) {
+      setFilters(prev => ({ ...prev, searchQuery: searchFromUrl }));
+    }
+  }, [location]);
 
   const { data: productsData, isLoading, error } = useQuery<ProductsResponse>({
     queryKey: ['/api/products', filters, currentPage],
@@ -56,10 +67,18 @@ export default function HomePage() {
     setCurrentPage(page);
   };
 
+  const handleSearchChange = (searchQuery: string) => {
+    setFilters(prev => ({ ...prev, searchQuery }));
+    setCurrentPage(1); // Reset to first page when search changes
+  };
+
   if (error) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header />
+        <Header 
+          searchQuery={filters.searchQuery}
+          onSearchChange={handleSearchChange}
+        />
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h2 className="text-2xl font-bold text-foreground mb-4">Unable to load products</h2>
@@ -73,7 +92,10 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
+      <Header 
+        searchQuery={filters.searchQuery}
+        onSearchChange={handleSearchChange}
+      />
       <main className="flex-1">
         <ProductGrid 
           products={productsData?.products || []}

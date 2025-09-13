@@ -2,12 +2,33 @@ import { useState } from "react";
 import { Search, ShoppingCart, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useCart } from "@/hooks/use-cart";
 
-export default function Header() {
+interface HeaderProps {
+  searchQuery?: string;
+  onSearchChange?: (query: string) => void;
+}
+
+export default function Header({ searchQuery = "", onSearchChange }: HeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [localSearchQuery, setLocalSearchQuery] = useState(searchQuery);
   const { cartCount } = useCart();
+  const [, navigate] = useLocation();
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (onSearchChange) {
+      onSearchChange(localSearchQuery);
+    } else {
+      // If no onSearchChange provided, navigate to home with search
+      navigate(`/?search=${encodeURIComponent(localSearchQuery)}`);
+    }
+  };
+
+  const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setLocalSearchQuery(e.target.value);
+  };
 
   return (
     <header className="bg-background border-b border-border">
@@ -44,15 +65,22 @@ export default function Header() {
 
           {/* Search bar */}
           <div className="hidden md:flex flex-1 max-w-md mx-8">
-            <div className="relative w-full">
+            <form onSubmit={handleSearchSubmit} className="relative w-full">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
                 type="search"
                 placeholder="Search products..."
                 className="pl-10 pr-4"
                 data-testid="input-search"
+                value={localSearchQuery}
+                onChange={handleSearchInputChange}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleSearchSubmit(e);
+                  }
+                }}
               />
-            </div>
+            </form>
           </div>
 
           {/* Right side actions */}
@@ -102,12 +130,16 @@ export default function Header() {
                 <span className="block py-2 text-foreground hover:text-primary transition-colors">Sale</span>
               </Link>
               <div className="pt-4">
-                <Input
-                  type="search"
-                  placeholder="Search products..."
-                  className="w-full"
-                  data-testid="input-mobile-search"
-                />
+                <form onSubmit={handleSearchSubmit}>
+                  <Input
+                    type="search"
+                    placeholder="Search products..."
+                    className="w-full"
+                    data-testid="input-mobile-search"
+                    value={localSearchQuery}
+                    onChange={handleSearchInputChange}
+                  />
+                </form>
               </div>
             </nav>
           </div>
